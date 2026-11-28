@@ -983,15 +983,6 @@ export default function SPMBSiswaPage() {
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-gray-200 p-4">
-                    <p className="text-sm text-gray-500">
-                      Jenis Seleksi
-                    </p>
-
-                    <p className="mt-1 font-semibold text-gray-800">
-                      {dataPendaftar.jenis_seleksi || "Belum ditentukan"}
-                    </p>
-                  </div>
                 </div>
 
                 {dataPendaftar.catatan_seleksi && (
