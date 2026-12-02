@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -42,66 +41,18 @@ type Pendaftar = {
   pas_foto_url: string | null;
 };
 
-const programKelas = [
-  {
-    nama: "Kelas Reguler",
-    deskripsi:
-      "Program kelas Reguler. Rincian biaya mengikuti ketentuan SPMB MTs SIRNAMISKIN Tahun Pelajaran 2026/2027.",
-    biayaPendaftaran: 100000,
-    rincian: [
-      ["Infak Bangunan", 1000000],
-      ["Infak Bulanan", 100000],
-      ["Buku Penunjang Pembelajaran", 250000],
-      ["Pembelian Seragam", 960000],
-      ["Biaya Ekstrakurikuler", 175000],
-    ],
-    total: 2585000,
-  },
-  {
-    nama: "KBP",
-    deskripsi:
-      "Program KBP. Rincian biaya mengikuti ketentuan SPMB MTs SIRNAMISKIN Tahun Pelajaran 2026/2027.",
-    biayaPendaftaran: 100000,
-    rincian: [
-      ["Infak Bangunan", 1000000],
-      ["Infak Bulanan", 200000],
-      ["Buku Penunjang Pembelajaran", 250000],
-      ["Pembelian Seragam", 960000],
-      ["Biaya Ekstrakurikuler", 175000],
-    ],
-    total: 2685000,
-  },
-  {
-    nama: "Kelas Fullday",
-    deskripsi:
-      "Program kelas Fullday. Rincian biaya mengikuti ketentuan SPMB MTs SIRNAMISKIN Tahun Pelajaran 2026/2027.",
-    biayaPendaftaran: 100000,
-    rincian: [
-      ["Infak Bangunan", 1000000],
-      ["Infak Bulanan", 150000],
-      ["Buku Penunjang Pembelajaran", 250000],
-      ["Pembelian Seragam", 960000],
-      ["Biaya Ekstrakurikuler", 175000],
-    ],
-    total: 2635000,
-  },
-  {
-    nama: "Kelas Boarding",
-    deskripsi:
-      "Program kelas Boarding. Rincian biaya mengikuti ketentuan SPMB MTs SIRNAMISKIN Tahun Pelajaran 2026/2027.",
-    biayaPendaftaran: 100000,
-    rincian: [
-      ["Infak Bangunan", 1000000],
-      ["Infak Bulanan", 100000],
-      ["Buku Penunjang Pembelajaran", 250000],
-      ["Pembelian Seragam", 960000],
-      ["Biaya Ekstrakurikuler", 175000],
-      ["Biaya Prasarana Pesantren", 175000],
-      ["Syahriah Pesantren", 1500000],
-    ],
-    total: 4785000,
-  },
-] as const;
+type BiayaSPMB = {
+  id: number;
+  program_kelas: string;
+  biaya_pendaftaran: number;
+  infak_bangunan: number;
+  infak_bulanan: number;
+  buku_penunjang: number;
+  pembelian_seragam: number;
+  biaya_ekstrakurikuler: number;
+  biaya_prasarana_pesantren: number;
+  syahriah_pesantren: number;
+};
 
 function formatRupiah(angka: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -141,6 +92,11 @@ export default function SPMBSiswaPage() {
   const [dataPendaftar, setDataPendaftar] =
     useState<Pendaftar | null>(null);
 
+  // BIAYA DARI SUPABASE
+  const [biayaProgram, setBiayaProgram] = useState<BiayaSPMB[]>([]);
+  const [loadingBiaya, setLoadingBiaya] = useState(true);
+  const [errorBiaya, setErrorBiaya] = useState("");
+
   const [berkasUrls, setBerkasUrls] = useState({
     ijazah: "",
     surat_kelulusan: "",
@@ -179,6 +135,41 @@ export default function SPMBSiswaPage() {
     pas_foto_3x4: null as File | null,
     pas_foto_2x3: null as File | null,
   });
+
+  // =====================================================
+  // AMBIL BIAYA SPMB DARI SUPABASE
+  // =====================================================
+
+  async function loadBiayaSPMB() {
+    setLoadingBiaya(true);
+    setErrorBiaya("");
+
+    const { data, error } = await supabase
+      .from("biaya_spmb")
+      .select("*")
+      .order("id", { ascending: true });
+
+    if (error) {
+      console.error("Gagal mengambil biaya SPMB:", error.message);
+
+      setBiayaProgram([]);
+      setErrorBiaya(error.message);
+      setLoadingBiaya(false);
+      return;
+    }
+
+    const urutan = ["Reguler", "KBP", "Fullday", "Boarding"];
+
+    const dataUrut = (data || []).sort((a, b) => {
+      return (
+        urutan.indexOf(a.program_kelas) -
+        urutan.indexOf(b.program_kelas)
+      );
+    });
+
+    setBiayaProgram(dataUrut as BiayaSPMB[]);
+    setLoadingBiaya(false);
+  }
 
   // =====================================================
   // AMBIL LINK BERKAS
@@ -286,7 +277,7 @@ export default function SPMBSiswaPage() {
   }
 
   // =====================================================
-  // CEK LOGIN + DATA PENDAFTAR
+  // CEK LOGIN + DATA PENDAFTAR + BIAYA
   // =====================================================
 
   useEffect(() => {
@@ -311,6 +302,7 @@ export default function SPMBSiswaPage() {
           "Siswa"
       );
 
+      await loadBiayaSPMB();
       await ambilDataPendaftar(session.user.id);
 
       if (aktif) {
@@ -329,6 +321,7 @@ export default function SPMBSiswaPage() {
 
       if (!session) return;
 
+      await loadBiayaSPMB();
       await ambilDataPendaftar(session.user.id);
     }
 
@@ -982,7 +975,6 @@ export default function SPMBSiswaPage() {
                       {formatTanggal(dataPendaftar.tanggal_seleksi)}
                     </p>
                   </div>
-
                 </div>
 
                 {dataPendaftar.catatan_seleksi && (
@@ -1165,59 +1157,169 @@ export default function SPMBSiswaPage() {
                 </p>
               </section>
 
-              <div className="grid md:grid-cols-2 gap-6">
-                {programKelas.map((program) => (
-                  <section
-                    key={program.nama}
-                    className="bg-white rounded-3xl shadow-lg border border-green-100 p-6"
+              {/* BIAYA OTOMATIS DARI SUPABASE */}
+
+              {loadingBiaya ? (
+                <div className="rounded-3xl bg-white p-10 text-center shadow-lg">
+                  <p className="font-semibold text-green-800">
+                    Memuat informasi biaya SPMB...
+                  </p>
+                </div>
+              ) : errorBiaya ? (
+                <div className="rounded-3xl bg-white border border-red-200 p-6 shadow-lg">
+                  <p className="font-bold text-red-700">
+                    Gagal Memuat Biaya
+                  </p>
+
+                  <p className="mt-2 text-sm text-gray-600">
+                    {errorBiaya}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={loadBiayaSPMB}
+                    className="mt-4 rounded-xl bg-green-800 px-5 py-3 font-semibold text-white hover:bg-green-900"
                   >
-                    <h3 className="text-xl font-bold text-green-900">
-                      {program.nama}
-                    </h3>
+                    Muat Ulang Biaya
+                  </button>
+                </div>
+              ) : biayaProgram.length === 0 ? (
+                <div className="rounded-3xl bg-white border border-yellow-200 p-6 shadow-lg">
+                  <p className="font-bold text-yellow-800">
+                    Informasi Biaya Belum Tersedia
+                  </p>
 
-                    <p className="mt-2 text-sm text-gray-600">
-                      {program.deskripsi}
-                    </p>
+                  <p className="mt-2 text-gray-600">
+                    Informasi biaya SPMB belum dimasukkan oleh administrator.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid md:grid-cols-2 gap-6">
+                  {biayaProgram.map((program) => {
+                    const namaProgram =
+                      program.program_kelas === "Reguler"
+                        ? "Kelas Reguler"
+                        : program.program_kelas === "KBP"
+                          ? "KBP"
+                          : program.program_kelas === "Fullday"
+                            ? "Kelas Fullday"
+                            : program.program_kelas === "Boarding"
+                              ? "Kelas Boarding"
+                              : program.program_kelas;
 
-                    <div className="mt-5 rounded-2xl bg-green-50 border border-green-100 p-4">
-                      <p className="text-sm text-gray-500">
-                        Biaya Pendaftaran
-                      </p>
+                    const rincian: [string, number][] = [
+                      [
+                        "Infak Bangunan",
+                        Number(program.infak_bangunan || 0),
+                      ],
+                      [
+                        "Infak Bulanan",
+                        Number(program.infak_bulanan || 0),
+                      ],
+                      [
+                        "Buku Penunjang Pembelajaran",
+                        Number(program.buku_penunjang || 0),
+                      ],
+                      [
+                        "Pembelian Seragam",
+                        Number(program.pembelian_seragam || 0),
+                      ],
+                      [
+                        "Biaya Ekstrakurikuler",
+                        Number(program.biaya_ekstrakurikuler || 0),
+                      ],
+                    ];
 
-                      <p className="mt-1 text-lg font-bold text-green-800">
-                        {formatRupiah(program.biayaPendaftaran)}
-                      </p>
-                    </div>
+                    if (program.program_kelas === "Boarding") {
+                      rincian.push([
+                        "Biaya Prasarana Pesantren",
+                        Number(
+                          program.biaya_prasarana_pesantren || 0
+                        ),
+                      ]);
 
-                    <div className="mt-4 space-y-2">
-                      {program.rincian.map(([label, nominal]) => (
-                        <div
-                          key={label}
-                          className="flex items-start justify-between gap-4 text-sm"
-                        >
-                          <span className="text-gray-600">
-                            {label}
+                      rincian.push([
+                        "Syahriah Pesantren",
+                        Number(program.syahriah_pesantren || 0),
+                      ]);
+                    }
+
+                    const total =
+                      Number(program.biaya_pendaftaran || 0) +
+                      Number(program.infak_bangunan || 0) +
+                      Number(program.infak_bulanan || 0) +
+                      Number(program.buku_penunjang || 0) +
+                      Number(program.pembelian_seragam || 0) +
+                      Number(program.biaya_ekstrakurikuler || 0) +
+                      (program.program_kelas === "Boarding"
+                        ? Number(
+                            program.biaya_prasarana_pesantren || 0
+                          ) +
+                          Number(
+                            program.syahriah_pesantren || 0
+                          )
+                        : 0);
+
+                    return (
+                      <section
+                        key={program.id}
+                        className="bg-white rounded-3xl shadow-lg border border-green-100 p-6"
+                      >
+                        <h3 className="text-xl font-bold text-green-900">
+                          {namaProgram}
+                        </h3>
+
+                        <p className="mt-2 text-sm text-gray-600">
+                          Program {namaProgram}. Rincian biaya mengikuti
+                          ketentuan SPMB MTs SIRNAMISKIN Tahun
+                          Pelajaran 2026/2027.
+                        </p>
+
+                        <div className="mt-5 rounded-2xl bg-green-50 border border-green-100 p-4">
+                          <p className="text-sm text-gray-500">
+                            Biaya Pendaftaran
+                          </p>
+
+                          <p className="mt-1 text-lg font-bold text-green-800">
+                            {formatRupiah(
+                              Number(program.biaya_pendaftaran || 0)
+                            )}
+                          </p>
+                        </div>
+
+                        <div className="mt-4 space-y-3">
+                          {rincian.map(([label, nominal]) => (
+                            <div
+                              key={label}
+                              className="flex items-start justify-between gap-4 text-sm"
+                            >
+                              <span className="text-gray-600">
+                                {label}
+                              </span>
+
+                              <span className="font-semibold text-gray-800 text-right">
+                                {formatRupiah(nominal)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="mt-5 pt-4 border-t border-gray-200 flex items-center justify-between gap-4">
+                          <span className="font-bold text-gray-700">
+                            Jumlah
                           </span>
 
-                          <span className="font-semibold text-gray-800 text-right">
-                            {formatRupiah(nominal)}
+                          <span className="text-xl font-bold text-green-800">
+                            {formatRupiah(total)}
                           </span>
                         </div>
-                      ))}
-                    </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
 
-                    <div className="mt-5 pt-4 border-t border-gray-200 flex items-center justify-between gap-4">
-                      <span className="font-bold text-gray-700">
-                        Jumlah
-                      </span>
-
-                      <span className="text-xl font-bold text-green-800">
-                        {formatRupiah(program.total)}
-                      </span>
-                    </div>
-                  </section>
-                ))}
-              </div>
+              {/* SERAGAM */}
 
               <section className="bg-white rounded-3xl shadow-lg p-6 md:p-8">
                 <h2 className="text-xl font-bold text-green-900">
@@ -1230,7 +1332,13 @@ export default function SPMBSiswaPage() {
                   </p>
 
                   <p className="mt-1 text-2xl font-bold text-green-800">
-                    Rp960.000
+                    {biayaProgram.length > 0
+                      ? formatRupiah(
+                          Number(
+                            biayaProgram[0].pembelian_seragam || 0
+                          )
+                        )
+                      : "Belum tersedia"}
                   </p>
                 </div>
 
@@ -1256,6 +1364,8 @@ export default function SPMBSiswaPage() {
                 </div>
               </section>
 
+              {/* INFORMASI PEMBAYARAN */}
+
               <section className="rounded-2xl border border-yellow-200 bg-yellow-50 p-5">
                 <p className="font-semibold text-yellow-900">
                   Informasi Pembayaran
@@ -1266,10 +1376,13 @@ export default function SPMBSiswaPage() {
                 </p>
               </section>
 
+              {/* TOMBOL LANJUT */}
+
               <button
                 type="button"
                 onClick={() => setShowForm(true)}
-                className="w-full rounded-2xl bg-green-800 hover:bg-green-900 text-white font-bold py-4 shadow-lg transition"
+                disabled={loadingBiaya || biayaProgram.length === 0}
+                className="w-full rounded-2xl bg-green-800 hover:bg-green-900 disabled:bg-gray-400 text-white font-bold py-4 shadow-lg transition"
               >
                 Mulai Isi Formulir SPMB
               </button>
@@ -1545,7 +1658,7 @@ export default function SPMBSiswaPage() {
 }
 
 // =====================================================
-// DATA SECTION - BISA DIBUKA DAN DITUTUP
+// DATA SECTION
 // =====================================================
 
 function DataSection({

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useRouter } from "next/navigation";
@@ -26,7 +25,7 @@ export default function AdminSPMBPage() {
         </div>
 
         {/* MENU */}
-        <div className="grid gap-7 md:grid-cols-2">
+        <div className="grid gap-7 md:grid-cols-2 lg:grid-cols-3">
 
           {/* DATA PENDAFTAR */}
           <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
@@ -79,6 +78,34 @@ export default function AdminSPMBPage() {
                   className="mt-6 font-bold text-green-600 transition hover:text-green-800"
                 >
                   Kelola Informasi SPMB →
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* KELOLA BIAYA SPMB */}
+          <section className="rounded-3xl border border-gray-200 bg-white p-8 shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
+            <div className="flex items-start gap-6">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-green-100 text-4xl">
+                💰
+              </div>
+
+              <div>
+                <h2 className="text-2xl font-black text-slate-900">
+                  Kelola Biaya SPMB
+                </h2>
+
+                <p className="mt-3 leading-7 text-slate-600">
+                  Atur rincian biaya pendaftaran untuk setiap
+                  program kelas calon siswa MTs Sirnamiskin.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => router.push("/admin/biaya")}
+                  className="mt-6 font-bold text-green-600 transition hover:text-green-800"
+                >
+                  Kelola Biaya SPMB →
                 </button>
               </div>
             </div>

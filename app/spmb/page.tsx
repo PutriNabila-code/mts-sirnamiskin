@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -47,18 +46,65 @@ type PasFoto = {
   label: string;
 };
 
+type BiayaSPMB = {
+  id: number;
+  program_kelas: string;
+  biaya_pendaftaran: number;
+  infak_bangunan: number;
+  infak_bulanan: number;
+  buku_penunjang: number;
+  pembelian_seragam: number;
+  biaya_ekstrakurikuler: number;
+  biaya_prasarana_pesantren: number;
+  syahriah_pesantren: number;
+};
+
+type KolomBiaya = {
+  field: keyof BiayaSPMB;
+  label: string;
+};
+
+const kolomBiaya: KolomBiaya[] = [
+  { field: "biaya_pendaftaran", label: "Biaya Pendaftaran" },
+  { field: "infak_bangunan", label: "Infak Bangunan" },
+  { field: "infak_bulanan", label: "Infak Bulanan" },
+  { field: "buku_penunjang", label: "Buku Penunjang" },
+  { field: "pembelian_seragam", label: "Pembelian Seragam" },
+  { field: "biaya_ekstrakurikuler", label: "Biaya Ekstrakurikuler" },
+  {
+    field: "biaya_prasarana_pesantren",
+    label: "Biaya Prasarana Pesantren",
+  },
+  {
+    field: "syahriah_pesantren",
+    label: "Syahriah Pesantren",
+  },
+];
+
+const formatRupiah = (angka: number) =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(angka || 0);
+
 export default function AdminSPMBPage() {
   const router = useRouter();
 
-  const [menu, setMenu] = useState<"pendaftar" | "gelombang">("pendaftar");
+  const [menu, setMenu] = useState<
+    "pendaftar" | "gelombang" | "biaya"
+  >("pendaftar");
 
   const [pendaftar, setPendaftar] = useState<Pendaftar[]>([]);
   const [gelombang, setGelombang] = useState<Gelombang[]>([]);
+  const [biayaSPMB, setBiayaSPMB] = useState<BiayaSPMB[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [loadingGelombang, setLoadingGelombang] = useState(true);
+  const [loadingBiaya, setLoadingBiaya] = useState(true);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingBiaya, setSavingBiaya] = useState(false);
 
   const [selectedPendaftar, setSelectedPendaftar] =
     useState<Pendaftar | null>(null);
@@ -83,19 +129,34 @@ export default function AdminSPMBPage() {
     checkAdmin();
   }, []);
 
+  // ==========================================
+  // CEK AKSES ADMIN
+  // ==========================================
+
   async function checkAdmin() {
     const {
-      data: { session },
-    } = await supabase.auth.getSession();
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-    if (!session) {
-      router.push("/login");
+    if (error || !user) {
+      router.replace("/login-admin");
+      return;
+    }
+
+    // Hanya akun administrator yang boleh membuka halaman ini
+    if (user.email !== "projekmts@gmail.com") {
+      alert("Akses ditolak. Halaman ini khusus administrator.");
+      await supabase.auth.signOut();
+      router.replace("/login-admin");
       return;
     }
 
     setCheckingAuth(false);
+
     fetchPendaftar();
     fetchGelombang();
+    fetchBiayaSPMB();
   }
 
   // ==========================================
@@ -173,6 +234,114 @@ export default function AdminSPMBPage() {
     }
 
     setLoadingGelombang(false);
+  }
+
+  // ==========================================
+  // AMBIL DATA BIAYA SPMB
+  // ==========================================
+
+  async function fetchBiayaSPMB() {
+    setLoadingBiaya(true);
+
+    const { data, error } = await supabase
+      .from("biaya_spmb")
+      .select("*")
+      .order("id", { ascending: true });
+
+    if (error) {
+      console.error(error);
+      alert("Gagal mengambil data biaya SPMB.");
+    } else {
+      setBiayaSPMB((data || []) as BiayaSPMB[]);
+    }
+
+    setLoadingBiaya(false);
+  }
+
+  // ==========================================
+  // UBAH INPUT BIAYA
+  // ==========================================
+
+  function ubahInputBiaya(
+    id: number,
+    field: keyof BiayaSPMB,
+    value: string
+  ) {
+    setBiayaSPMB((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              [field]: field === "program_kelas" ? value : Number(value || 0),
+            }
+          : item
+      )
+    );
+  }
+
+  // ==========================================
+  // HITUNG TOTAL BIAYA
+  // ==========================================
+
+  function hitungTotalBiaya(item: BiayaSPMB) {
+    return (
+      Number(item.biaya_pendaftaran || 0) +
+      Number(item.infak_bangunan || 0) +
+      Number(item.infak_bulanan || 0) +
+      Number(item.buku_penunjang || 0) +
+      Number(item.pembelian_seragam || 0) +
+      Number(item.biaya_ekstrakurikuler || 0) +
+      Number(item.biaya_prasarana_pesantren || 0) +
+      Number(item.syahriah_pesantren || 0)
+    );
+  }
+
+  // ==========================================
+  // SIMPAN BIAYA SPMB
+  // ==========================================
+
+  async function simpanBiaya(item: BiayaSPMB) {
+    const konfirmasi = window.confirm(
+      `Simpan perubahan biaya program ${item.program_kelas}?`
+    );
+
+    if (!konfirmasi) return;
+
+    setSavingBiaya(true);
+
+    const { error } = await supabase
+      .from("biaya_spmb")
+      .update({
+        biaya_pendaftaran: Number(item.biaya_pendaftaran || 0),
+        infak_bangunan: Number(item.infak_bangunan || 0),
+        infak_bulanan: Number(item.infak_bulanan || 0),
+        buku_penunjang: Number(item.buku_penunjang || 0),
+        pembelian_seragam: Number(item.pembelian_seragam || 0),
+        biaya_ekstrakurikuler: Number(
+          item.biaya_ekstrakurikuler || 0
+        ),
+        biaya_prasarana_pesantren: Number(
+          item.biaya_prasarana_pesantren || 0
+        ),
+        syahriah_pesantren: Number(
+          item.syahriah_pesantren || 0
+        ),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", item.id);
+
+    setSavingBiaya(false);
+
+    if (error) {
+      console.error(error);
+      alert(
+        "Gagal menyimpan biaya SPMB. Pastikan policy UPDATE admin sudah dibuat di Supabase."
+      );
+      return;
+    }
+
+    alert(`Biaya program ${item.program_kelas} berhasil diperbarui!`);
+    fetchBiayaSPMB();
   }
 
   // ==========================================
@@ -447,10 +616,18 @@ export default function AdminSPMBPage() {
     }
   }
 
+  // ==========================================
+  // LOGOUT
+  // ==========================================
+
   async function logout() {
     await supabase.auth.signOut();
-    router.push("/login");
+    router.push("/login-admin");
   }
+
+  // ==========================================
+  // LOADING AUTH
+  // ==========================================
 
   if (checkingAuth) {
     return (
@@ -516,9 +693,22 @@ export default function AdminSPMBPage() {
           >
             Informasi SPMB
           </button>
+
+          <button
+            onClick={() => setMenu("biaya")}
+            className={`rounded-xl px-5 py-3 text-sm font-bold transition ${
+              menu === "biaya"
+                ? "bg-green-700 text-white"
+                : "border border-gray-200 bg-white text-gray-600 hover:bg-gray-100"
+            }`}
+          >
+            💰 Kelola Biaya SPMB
+          </button>
         </div>
 
+        {/* ========================================== */}
         {/* MENU DATA PENDAFTAR */}
+        {/* ========================================== */}
 
         {menu === "pendaftar" && (
           <>
@@ -541,8 +731,6 @@ export default function AdminSPMBPage() {
                 color="text-green-600"
               />
             </div>
-
-            {/* TABEL PENDAFTAR */}
 
             <div className="mt-8 rounded-2xl bg-white p-5 shadow-sm md:p-6">
               <div>
@@ -624,7 +812,9 @@ export default function AdminSPMBPage() {
           </>
         )}
 
+        {/* ========================================== */}
         {/* MENU INFORMASI SPMB */}
+        {/* ========================================== */}
 
         {menu === "gelombang" && (
           <div className="rounded-2xl bg-white p-5 shadow-sm md:p-6">
@@ -777,9 +967,188 @@ export default function AdminSPMBPage() {
             </p>
           </div>
         )}
+
+        {/* ========================================== */}
+        {/* MENU KELOLA BIAYA SPMB */}
+        {/* ========================================== */}
+
+        {menu === "biaya" && (
+          <div className="rounded-2xl bg-white p-5 shadow-sm md:p-6">
+            <div className="mb-6">
+              <p className="text-sm font-bold uppercase tracking-wider text-green-600">
+                Pengaturan Biaya
+              </p>
+
+              <h2 className="mt-2 text-xl font-bold text-gray-900">
+                Kelola Biaya SPMB
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Ubah nominal biaya setiap program kelas. Perubahan akan
+                disimpan ke database dan digunakan pada halaman informasi
+                biaya calon siswa.
+              </p>
+            </div>
+
+            {loadingBiaya ? (
+              <div className="p-10 text-center text-gray-500">
+                Memuat data biaya SPMB...
+              </div>
+            ) : biayaSPMB.length === 0 ? (
+              <div className="rounded-xl border border-dashed p-10 text-center">
+                <p className="font-semibold text-gray-700">
+                  Data biaya belum tersedia.
+                </p>
+
+                <p className="mt-2 text-sm text-gray-500">
+                  Pastikan tabel biaya_spmb sudah dibuat dan berisi data
+                  program kelas di Supabase.
+                </p>
+
+                <button
+                  onClick={fetchBiayaSPMB}
+                  className="mt-4 rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white hover:bg-green-700"
+                >
+                  Muat Ulang Data
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {biayaSPMB.map((item) => (
+                  <div
+                    key={item.id}
+                    className="overflow-hidden rounded-2xl border border-gray-200"
+                  >
+                    {/* HEADER PROGRAM */}
+
+                    <div className="bg-green-800 p-5 text-white">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-medium text-green-100">
+                            PROGRAM KELAS
+                          </p>
+
+                          <h3 className="mt-1 text-xl font-black">
+                            {item.program_kelas}
+                          </h3>
+                        </div>
+
+                        <div className="rounded-xl bg-white/10 px-4 py-3">
+                          <p className="text-xs text-green-100">
+                            Total Biaya
+                          </p>
+
+                          <p className="text-lg font-black">
+                            {formatRupiah(hitungTotalBiaya(item))}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* FORM BIAYA */}
+
+                    <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+                      {kolomBiaya.map((kolom) => (
+                        <div key={kolom.field}>
+                          <label className="mb-2 block text-sm font-semibold text-gray-700">
+                            {kolom.label}
+                          </label>
+
+                          <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-gray-400">
+                              Rp
+                            </span>
+
+                            <input
+                              type="number"
+                              min="0"
+                              step="1000"
+                              value={Number(item[kolom.field] || 0)}
+                              onChange={(e) =>
+                                ubahInputBiaya(
+                                  item.id,
+                                  kolom.field,
+                                  e.target.value
+                                )
+                              }
+                              className="w-full rounded-xl border border-gray-300 py-3 pl-10 pr-4 outline-none focus:border-green-600 focus:ring-2 focus:ring-green-100"
+                            />
+                          </div>
+
+                          <p className="mt-1 text-xs text-gray-400">
+                            {formatRupiah(Number(item[kolom.field] || 0))}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* TOTAL */}
+
+                    <div className="mx-5 rounded-xl bg-green-50 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-green-900">
+                          Total Biaya {item.program_kelas}
+                        </p>
+
+                        <p className="text-xl font-black text-green-800">
+                          {formatRupiah(hitungTotalBiaya(item))}
+                        </p>
+                      </div>
+
+                      <p className="mt-1 text-xs text-green-700">
+                        Total dihitung otomatis berdasarkan seluruh
+                        komponen biaya di atas.
+                      </p>
+                    </div>
+
+                    {/* TOMBOL SIMPAN */}
+
+                    <div className="flex flex-wrap justify-end gap-3 p-5">
+                      <button
+                        type="button"
+                        onClick={fetchBiayaSPMB}
+                        disabled={savingBiaya}
+                        className="rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                      >
+                        Batalkan Perubahan
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => simpanBiaya(item)}
+                        disabled={savingBiaya}
+                        className="rounded-xl bg-green-600 px-6 py-3 text-sm font-bold text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {savingBiaya
+                          ? "Menyimpan..."
+                          : "💾 Simpan Biaya"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* CATATAN */}
+
+            <div className="mt-6 rounded-xl border border-yellow-200 bg-yellow-50 p-4">
+              <p className="font-bold text-yellow-900">
+                ⚠️ Perhatian
+              </p>
+
+              <p className="mt-1 text-sm leading-relaxed text-yellow-800">
+                Pastikan nominal biaya sudah sesuai keputusan sekolah
+                sebelum disimpan. Data yang disimpan akan menjadi
+                informasi biaya terbaru pada sistem SPMB.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
 
+      {/* ========================================== */}
       {/* MODAL DETAIL PENDAFTAR */}
+      {/* ========================================== */}
 
       {selectedPendaftar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -947,7 +1316,9 @@ export default function AdminSPMBPage() {
         </div>
       )}
 
+      {/* ========================================== */}
       {/* PREVIEW FOTO */}
+      {/* ========================================== */}
 
       {(previewFoto || loadingFoto) && (
         <div
